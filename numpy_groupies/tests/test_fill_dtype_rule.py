@@ -336,7 +336,12 @@ _ANSWERED_CALLS = [
         {"func": "nansumofsquares", "dtype": np.complex128, "fill_value": np.complex128(1j)},
     ),
     *_calls(FLOATS, dtype=np.complex128, fill_value=2 + 1j)(
-        {"func": "var"}, {"func": "nanstd"}, {"func": "skew"}, {"func": "nankurt"}
+        {"func": "var"}, {"func": "nanstd"}, {"func": "skew"}, {"func": "nankurt"}, {"func": "max"}, {"func": "nanmin"}
+    ),
+    # (a flag against the complex running answer of its group)
+    *_calls(BOOLS, dtype=np.complex128, fill_value=2 + 1j)({"func": "max"}),
+    *_calls(FLOATS, NEGATIVE, skip_negative_idx=True, dtype=np.complex128, fill_value=2 + 1j)(
+        {"func": "cummin"}, {"func": "nancummax"}
     ),
     # the default fill of the dtype asked for, a python type as the dtype
     *_calls(INTS)(
@@ -519,9 +524,6 @@ def _named(value):
     return str(getattr(value, "__name__", value))
 
 
-_DISPERSIONS = frozenset({"var", "std", "nanvar", "nanstd"})
-
-
 def _call_id(call):
     group_idx, values, kwargs = call
     words = [f"{key}={_describe_keyword(value)}" for key, value in kwargs.items()]
@@ -569,11 +571,9 @@ def test_backend_refuses_what_the_reference_refuses(impl, call):
 @deselect_when(
     lambda impl, call: (
         (is_numba(impl) and call[1].dtype.kind in "mM" and np.datetime_data(call[1].dtype)[1] > 1)
-        or (is_numba(impl) and call[2]["func"] in _DISPERSIONS and np.iscomplexobj(call[2].get("fill_value")))
         or is_numpy_dtype_for_purepy(impl, call[2].get("dtype"))
     ),
-    reason="numba has no type of a date or duration unit with a count, and does not compile a variance with a "
-    "complex fill; pure python takes python number types alone",
+    reason="numba has no type of a date or duration unit with a count; pure python takes python number types alone",
 )
 def test_backend_matches_the_reference(impl, call):
     """Every backend answers what the group loop answers, in the same dtype."""
